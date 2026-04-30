@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #1877F2;
+  --color-primary-dark: #166fe5;
+  --color-secondary: #64748b;
+  --font-sans: 'Inter', system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-900;
+  }
+}
+
+@media print {
+  @page { margin: 0; size: A4; }
+  body { background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
