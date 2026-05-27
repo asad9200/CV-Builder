@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
 import {
   Avatar,
   Badge,
   Button,
   Card,
   ColorPicker,
+  Modal,
   ConfigProvider,
   Input,
   Select,
@@ -21,16 +21,25 @@ import {
   BgColorsOutlined,
   CloudUploadOutlined,
   DownloadOutlined,
+  FileTextOutlined,
+  AppstoreOutlined,
+  PushpinOutlined,
+  HighlightOutlined,
+  RocketOutlined,
+  CodeOutlined,
+  CrownOutlined,
+  HomeOutlined,
   MessageOutlined,
   PaperClipOutlined,
   SendOutlined,
 } from '@ant-design/icons';
 import axios from 'axios';
-import { SaveOutlined } from '@ant-design/icons';
 import type { Color } from 'antd/es/color-picker';
+import * as pdfjsLib from 'pdfjs-dist/build/pdf.mjs';
 import './Builder.css';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
+import { useAuth } from '../context/AuthContext';
 
 const { Title, Text } = Typography;
 const API_URL = 'http://127.0.0.1:8000/api';
@@ -39,20 +48,31 @@ type ChatMessage = {
   id: number;
   role: 'user' | 'bot';
   content: string;
+  structured?: boolean;
+  sections?: any[]; // resume sections when structured is true
 };
 
 const TEMPLATE_OPTIONS = [
-  { value: 'executive', label: '📋 Executive' },
-  { value: 'minimal', label: '✨ Minimal' },
-  { value: 'sidebar', label: '📌 Sidebar' },
-  { value: 'creative', label: '🎨 Creative' },
-  { value: 'modern', label: '🚀 Modern' },
-  { value: 'classic', label: '📜 Classic' },
-  { value: 'tech', label: '💻 Tech' },
-  { value: 'elegant', label: '👑 Elegant' },
-  { value: 'stockholm', label: '🏙️ Stockholm' },
-  { value: 'sydney', label: '🌊 Sydney' },
-  { value: 'toronto', label: '🍁 Toronto' },
+  { value: 'executive', label: (<><FileTextOutlined style={{ marginRight: 8 }} />Executive</>) },
+  { value: 'minimal', label: (<><AppstoreOutlined style={{ marginRight: 8 }} />Minimal</>) },
+  { value: 'sidebar', label: (<><PushpinOutlined style={{ marginRight: 8 }} />Sidebar</>) },
+  { value: 'creative', label: (<><HighlightOutlined style={{ marginRight: 8 }} />Creative</>) },
+  { value: 'modern', label: (<><RocketOutlined style={{ marginRight: 8 }} />Modern</>) },
+  { value: 'classic', label: (<><FileTextOutlined style={{ marginRight: 8 }} />Classic</>) },
+  { value: 'tech', label: (<><CodeOutlined style={{ marginRight: 8 }} />Tech</>) },
+  { value: 'elegant', label: (<><CrownOutlined style={{ marginRight: 8 }} />Elegant</>) },
+  { value: 'stockholm', label: (<><HomeOutlined style={{ marginRight: 8 }} />Stockholm</>) },
+  { value: 'sydney', label: (<><AppstoreOutlined style={{ marginRight: 8 }} />Sydney</>) },
+  { value: 'toronto', label: (<><AppstoreOutlined style={{ marginRight: 8 }} />Toronto</>) },
+  { value: 'unique', label: (<><AppstoreOutlined style={{ marginRight: 8 }} />Unique</>) },
+];
+
+const FONT_OPTIONS = [
+  { value: 'Inter Tight, Segoe UI, sans-serif', label: 'Inter / Segoe UI' },
+  { value: 'Arial, Helvetica, sans-serif', label: 'Arial' },
+  { value: 'Poppins, Arial, sans-serif', label: 'Poppins' },
+  { value: 'Times New Roman, Times, serif', label: 'Times New Roman' },
+  { value: 'Georgia, serif', label: 'Georgia' },
 ];
 
 const BLUR_PLACEHOLDERS = [
@@ -98,10 +118,9 @@ type PagedResume = {
 };
 
 export default function Builder() {
+  const { isAuthenticated } = useAuth();
   const [searchParams] = useSearchParams();
-  const { isAuthenticated, token } = useAuth();
   const [sessionId, setSessionId] = useState('');
-  const [resumeId, setResumeId] = useState<number | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
     {
       id: 1,
@@ -111,16 +130,20 @@ export default function Builder() {
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [resumeData, setResumeData] = useState<any>({});
   const [sections, setSections] = useState<any[]>([]);
   const [template, setTemplate] = useState(searchParams.get('template') || 'executive');
-  const [accentColor, setAccentColor] = useState('#1877F2');
+  const [accentColor, setAccentColor] = useState('#6e7b6f');
+  const [fontFamily, setFontFamily] = useState(FONT_OPTIONS[0].value);
   const [isListening, setIsListening] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [showTemplateModal, setShowTemplateModal] = useState(false);
+  const [showFontModal, setShowFontModal] = useState(false);
+  const [showAccentModal, setShowAccentModal] = useState(false);
 
   const chatEndRef = useRef<HTMLDivElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
+  const draftSaveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const urlResumeId = searchParams.get('resume_id');
@@ -128,7 +151,6 @@ export default function Builder() {
 
     if (urlResumeId && urlSessionId) {
       // Loading an existing resume from dashboard
-      setResumeId(Number(urlResumeId));
       setSessionId(urlSessionId);
       loadExistingResume(urlSessionId);
     } else {
@@ -147,6 +169,33 @@ export default function Builder() {
       setInput('');
     }
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated || !sessionId) return;
+
+    if (draftSaveTimerRef.current) {
+      window.clearTimeout(draftSaveTimerRef.current);
+    }
+
+    draftSaveTimerRef.current = window.setTimeout(async () => {
+      try {
+        await axios.post(`${API_URL}/resumes/save`, {
+          session_id: sessionId,
+          title: resumeData.title || (resumeData.full_name ? `${resumeData.full_name}'s CV` : 'Draft CV'),
+          template_name: template,
+          accent_color: accentColor,
+        });
+      } catch (error) {
+        console.error('Failed to autosave draft', error);
+      }
+    }, 650);
+
+    return () => {
+      if (draftSaveTimerRef.current) {
+        window.clearTimeout(draftSaveTimerRef.current);
+      }
+    };
+  }, [isAuthenticated, sessionId, template, accentColor, resumeData.title, resumeData.full_name]);
 
   const loadExistingResume = async (sid: string) => {
     try {
@@ -181,22 +230,36 @@ export default function Builder() {
     });
   }, [resumeData.sections_order, sections]);
 
-  const applyOptimisticUpdatesFromMessage = (value: string) => {
+  const extractContactFields = (value: string) => {
     const next: Record<string, string> = {};
+    const normalized = value.replace(/\s+/g, ' ').trim();
 
-    const emailMatch = value.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+    const emailMatch = normalized.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
     if (emailMatch) next.email = emailMatch[0].trim();
 
-    const phoneMatch = value.match(/(\+?\d[\d\s\-()]{7,}\d)/);
+    const phoneMatch = normalized.match(/(\+?\d[\d\s\-()]{7,}\d)/);
     if (phoneMatch) next.phone = phoneMatch[0].trim();
 
-    // Capture simple "City, Country" style location replies.
-    if (!next.email && !next.phone && value.includes(',') && value.length <= 80) {
-      const normalized = value.replace(/\s+/g, ' ').trim();
+    const addressMatch = normalized.match(/(?:address|location)[:\-\s]+(.+)$/i);
+    if (addressMatch) {
+      const location = addressMatch[1].trim();
+      if (location) next.location = location;
+    } else if (!next.location && normalized.includes(',') && normalized.length <= 80) {
       if (/^[a-zA-Z .'-]+,\s*[a-zA-Z .'-]+$/.test(normalized)) {
         next.location = normalized;
       }
     }
+
+    if (!next.location) {
+      const locationParts = normalized.match(/\b(?:in|from|based in)\s+([A-Z][A-Za-z .'-]+(?:,\s*[A-Z][A-Za-z .'-]+)?)$/i);
+      if (locationParts) next.location = locationParts[1].trim();
+    }
+
+    return next;
+  };
+
+  const applyOptimisticUpdatesFromMessage = (value: string) => {
+    const next = extractContactFields(value);
 
     // Capture full name when user gives a short plain-text name.
     const clean = value.trim();
@@ -227,6 +290,7 @@ export default function Builder() {
         message: value,
       });
 
+      // append bot text reply
       setChatMessages((prev) => [
         ...prev,
         {
@@ -236,15 +300,32 @@ export default function Builder() {
         },
       ]);
 
-      if (res.data.resume) setResumeData(res.data.resume);
+      // if structured sections returned, append a structured bot message for display
+      if (res.data.sections && Array.isArray(res.data.sections) && res.data.sections.length > 0) {
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            id: Date.now() + 2,
+            role: 'bot',
+            content: 'Resume preview',
+            structured: true,
+            sections: res.data.sections,
+          },
+        ]);
+      }
+
+      if (res.data.resume) {
+        setResumeData((prev: any) => ({ ...prev, ...res.data.resume }));
+      }
       if (res.data.sections) setSections(res.data.sections);
-    } catch {
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred';
       setChatMessages((prev) => [
         ...prev,
         {
           id: Date.now() + 1,
           role: 'bot',
-          content: 'Sorry, there was an error. Please try again.',
+          content: `Sorry, there was an error: ${errorMessage}. Please try again.`,
         },
       ]);
     } finally {
@@ -286,22 +367,62 @@ export default function Builder() {
     recognition.start();
   };
 
-  const onUploadContext = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const extractPdfText = async (file: File) => {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+      'pdfjs-dist/build/pdf.worker.min.mjs',
+      import.meta.url,
+    ).toString();
+
+    const pdfBuffer = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: pdfBuffer }).promise;
+    const pageTexts: string[] = [];
+
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+      const page = await pdf.getPage(pageNumber);
+      const textContent = await page.getTextContent();
+      const pageText = textContent.items
+        .map((item: any) => ('str' in item ? item.str : ''))
+        .filter(Boolean)
+        .join(' ')
+        .trim();
+
+      if (pageText) {
+        pageTexts.push(pageText);
+      }
+    }
+
+    return pageTexts.join('\n\n');
+  };
+
+  const onUploadContext = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (file.type !== 'text/plain') {
-      message.warning('Please upload a .txt file for now.');
+    const isTextFile = file.type === 'text/plain' || file.name.toLowerCase().endsWith('.txt');
+    const isPdfFile = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+
+    if (!isTextFile && !isPdfFile) {
+      message.warning('Please upload a .txt or .pdf file.');
       event.target.value = '';
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      sendMessage(`Here is my previous CV context:\n\n${String(ev.target?.result || '')}`);
+    try {
+      if (isPdfFile) {
+        const extractedText = await extractPdfText(file);
+        sendMessage(`Here is my previous CV context from a PDF:\n\n${extractedText || '[No text could be extracted from this PDF.]'}`);
+      } else {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          sendMessage(`Here is my previous CV context:\n\n${String(ev.target?.result || '')}`);
+        };
+        reader.readAsText(file);
+      }
+    } catch {
+      message.error('Could not read that file. Please try again with a different PDF or text file.');
+    } finally {
       event.target.value = '';
-    };
-    reader.readAsText(file);
+    }
   };
 
   const onExportPdf = () => {
@@ -529,8 +650,7 @@ export default function Builder() {
     <ConfigProvider
       theme={{
         token: {
-          // Keep app chrome on Facebook blue; template accent is handled only in CV preview.
-          colorPrimary: '#1877F2',
+          colorPrimary: '#6e7b6f',
           borderRadius: 14,
           fontFamily: '"Inter Tight", "Segoe UI", sans-serif',
         },
@@ -546,61 +666,13 @@ export default function Builder() {
 
         <div className="builder-grid">
           <section className="preview-column">
-            <Card className="preview-toolbar" bordered={false}>
-              <Space size={12} wrap>
-                <Select
-                  value={template}
-                  options={TEMPLATE_OPTIONS}
-                  onChange={onTemplateChange}
-                  style={{ minWidth: 170 }}
-                  prefix={<BgColorsOutlined />}
-                />
-
-                <ColorPicker value={accentColor} onChange={onPickColor} showText />
-
-                <Button
-                  type="primary"
-                  icon={<DownloadOutlined />}
-                  loading={isExporting}
-                  onClick={onExportPdf}
-                >
-                  Export
-                </Button>
-
-                {isAuthenticated && (
-                  <Button
-                    icon={<SaveOutlined />}
-                    loading={saving}
-                    onClick={async () => {
-                      setSaving(true);
-                      try {
-                        await axios.post(`${API_URL}/resumes/save`, {
-                          session_id: sessionId,
-                          template_name: template,
-                          accent_color: accentColor,
-                          title: resumeData.full_name ? `${resumeData.full_name}'s CV` : 'Untitled CV',
-                        }, { headers: { Authorization: `Bearer ${token}` } });
-                        message.success('Resume saved to your account!');
-                      } catch {
-                        message.error('Failed to save. Please try again.');
-                      } finally {
-                        setSaving(false);
-                      }
-                    }}
-                  >
-                    Save to Account
-                  </Button>
-                )}
-              </Space>
-            </Card>
-
             <div className="paper-wrapper">
               <div className="cv-pages cv-pages-screen">
-                {screenPages.map((page) => (
+                  {screenPages.map((page) => (
                   <div
                     key={`screen-${page.pageNumber}`}
                     className={`cv-paper-page cv-template-${template}`}
-                    style={{ '--cv-accent': accentColor } as React.CSSProperties}
+                    style={{ '--cv-accent': accentColor, fontFamily: fontFamily } as React.CSSProperties}
                   >
                     <div className="cv-page-number">Page {page.pageNumber}</div>
                     {page.includeHeader && (
@@ -639,11 +711,11 @@ export default function Builder() {
               </div>
 
               <div className="cv-pages cv-pages-print">
-                {printablePages.map((page) => (
+                  {printablePages.map((page) => (
                   <div
                     key={`print-${page.pageNumber}`}
                     className={`cv-paper-page cv-template-${template}`}
-                    style={{ '--cv-accent': accentColor } as React.CSSProperties}
+                    style={{ '--cv-accent': accentColor, fontFamily: fontFamily } as React.CSSProperties}
                   >
                     <div className="cv-page-number">Page {page.pageNumber}</div>
                     {page.includeHeader && (
@@ -679,13 +751,82 @@ export default function Builder() {
           </section>
 
           <aside className="chat-column">
+            <div className="chat-top-actions">
+              <Button onClick={() => setShowTemplateModal(true)} icon={<FileTextOutlined />}>
+                Template
+              </Button>
+
+              <Button onClick={() => setShowFontModal(true)} icon={<AppstoreOutlined />}>
+                Font style
+              </Button>
+
+              <Button onClick={() => setShowAccentModal(true)} icon={<BgColorsOutlined />}>
+                Accent
+              </Button>
+
+              <Button
+                type="primary"
+                icon={<DownloadOutlined />}
+                loading={isExporting}
+                onClick={onExportPdf}
+              >
+                Export
+              </Button>
+            </div>
+
+            <Modal
+              open={showTemplateModal}
+              onCancel={() => setShowTemplateModal(false)}
+              footer={null}
+              title="Template"
+            >
+              <Select
+                value={template}
+                options={TEMPLATE_OPTIONS}
+                onChange={(v) => {
+                  onTemplateChange(String(v));
+                  setShowTemplateModal(false);
+                }}
+                style={{ width: '100%' }}
+              />
+            </Modal>
+
+            <Modal
+              open={showFontModal}
+              onCancel={() => setShowFontModal(false)}
+              footer={null}
+              title="Font style"
+            >
+              <Select
+                value={fontFamily}
+                options={FONT_OPTIONS}
+                onChange={(v) => {
+                  setFontFamily(String(v));
+                  setShowFontModal(false);
+                }}
+                style={{ width: '100%' }}
+              />
+            </Modal>
+
+            <Modal
+              open={showAccentModal}
+              onCancel={() => setShowAccentModal(false)}
+              footer={null}
+              title="Accent color"
+            >
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                <ColorPicker value={accentColor} onChange={onPickColor} showText />
+                <Button onClick={() => setShowAccentModal(false)}>Done</Button>
+              </div>
+            </Modal>
+
             <Card
               className="chat-card"
               bordered={false}
               title={
                 <Space align="center" size={10}>
                   <Badge dot color={accentColor}>
-                    <Avatar size={34} style={{ backgroundColor: '#E7F3FF', color: accentColor }} icon={<MessageOutlined />} />
+                    <Avatar size={34} style={{ backgroundColor: 'var(--app-accent-soft)', color: 'var(--app-accent)' }} icon={<MessageOutlined />} />
                   </Badge>
                   <div>
                     <Text strong style={{ display: 'block' }}>
@@ -697,12 +838,29 @@ export default function Builder() {
                   </div>
                 </Space>
               }
-              extra={<Tag color="blue">Live</Tag>}
+              extra={<Tag color="default">Live</Tag>}
             >
+              
+
               <div className="chat-messages">
                 {chatMessages.map((chat) => (
                   <div key={chat.id} className={`chat-bubble-row ${chat.role === 'user' ? 'chat-user' : 'chat-bot'}`}>
-                    <div className="chat-bubble">{chat.content}</div>
+                    {chat.structured && Array.isArray(chat.sections) ? (
+                      <div className="chat-bubble chat-structured">
+                        {chat.sections.map((sec: any, idx: number) => (
+                          <div key={idx} className="chat-section">
+                            <div className="chat-section-title">{(sec.type || 'Section').toString().replace(/[_-]/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())}</div>
+                            <ul className="chat-section-list">
+                              {(Array.isArray(sec.content) ? sec.content : []).map((item: any, i: number) => (
+                                <li key={i}>{typeof item === 'string' ? item : JSON.stringify(item)}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="chat-bubble">{chat.content}</div>
+                    )}
                   </div>
                 ))}
 
@@ -767,7 +925,7 @@ export default function Builder() {
                 <input
                   ref={uploadInputRef}
                   type="file"
-                  accept=".txt"
+                  accept=".txt,.pdf"
                   onChange={onUploadContext}
                   style={{ display: 'none' }}
                 />

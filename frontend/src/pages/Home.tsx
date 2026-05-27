@@ -1,136 +1,291 @@
 import { Link } from 'react-router-dom';
+import { Button, Card, Col, ConfigProvider, Progress, Row, Space, Statistic, Steps, Tag, Typography } from 'antd';
+import {
+  ArrowRight,
+  Bot,
+  CheckCircle2,
+  Download,
+  LayoutTemplate,
+  MousePointerClick,
+  Sparkles,
+  WandSparkles,
+} from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
-import { ArrowRight, FileText, Bot, Sparkles, CheckCircle2 } from 'lucide-react';
+import './Home.css';
+
+const { Title, Paragraph, Text } = Typography;
+
+const heroStats = [
+  { value: '3', suffix: 'steps', label: 'guided flow' },
+  { value: 'Live', suffix: '', label: 'preview updates' },
+  { value: '1', suffix: 'click', label: 'export-ready output' },
+];
+
+const featureCards = [
+  {
+    icon: Bot,
+    title: 'AI-guided content',
+    text: 'Turn rough experience notes into polished, structured resume sections with less friction.',
+  },
+  {
+    icon: LayoutTemplate,
+    title: 'Ant Design rhythm',
+    text: 'A balanced card system, clean spacing, and sharp hierarchy make the page feel intentional.',
+  },
+  {
+    icon: Download,
+    title: 'Export confidence',
+    text: 'Finish with a layout that reads well on screen, in print, and in recruiter review flows.',
+  },
+];
+
+const processSteps = [
+  {
+    title: 'Start with your story',
+    description: 'Open the builder and share your background, skills, and achievements in a guided flow.',
+  },
+  {
+    title: 'Shape the design',
+    description: 'Pick a template, adjust the accent, and keep the layout aligned while the preview stays live.',
+  },
+  {
+    title: 'Refine with confidence',
+    description: 'Review the structure, polish the wording, and keep the final page calm and readable.',
+  },
+  {
+    title: 'Export and apply',
+    description: 'Download a clean CV that is ready to send, print, and reuse across applications.',
+  },
+];
+
+const trustPoints = [
+  'Clear sections with deliberate spacing',
+  'Motion that supports the layout instead of distracting from it',
+  'A premium feel built around Ant Design components',
+];
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
-      <Navbar />
+    <ConfigProvider
+      theme={{
+        token: {
+          colorPrimary: '#6e7b6f',
+          borderRadius: 18,
+          fontFamily: '"Inter Tight", "Segoe UI", sans-serif',
+        },
+      }}
+    >
+      <div className="home-page app-page min-h-screen flex flex-col font-sans">
+        <Navbar />
 
-      <main className="flex-1 flex flex-col items-center justify-center text-center px-6 relative overflow-hidden bg-gradient-to-b from-primary/10 to-transparent pt-20 pb-32">
-        {/* Animated Background Blob */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-primary/20 blur-[120px] rounded-full pointer-events-none -z-10" />
+        <main className="home-main flex-1">
+          <div className="app-shell home-shell">
+            <section className="hero-card app-panel">
+              <Row gutter={[32, 32]} align="middle">
+                <Col xs={24} lg={13}>
+                  <div className="hero-copy reveal-up">
+                    <Tag icon={<Sparkles className="h-4 w-4" />} color="default" className="home-tag">
+                      Ant Design resume studio
+                    </Tag>
 
-        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-semibold text-slate-700 mb-8 animate-fade-in-up">
-          <Sparkles className="w-4 h-4 text-primary" /> Introducing the Smartest AI CV Builder
-        </div>
+                    <Title level={1} className="hero-title">
+                      Build a resume that feels editorial, calm, and ready to impress.
+                    </Title>
 
-        <h1 className="text-5xl md:text-7xl font-extrabold text-slate-900 tracking-tight max-w-4xl leading-tight mb-6 mt-4">
-          Build your dream resume with <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-primary-dark">AI precision.</span>
-        </h1>
+                    <Paragraph className="hero-description">
+                      A polished design system for creating CVs with live feedback, precise structure,
+                      and a smooth export path. It is designed to feel premium from the first scroll.
+                    </Paragraph>
 
-        <p className="text-lg md:text-xl text-slate-600 max-w-2xl mb-10 leading-relaxed">
-          Stop struggling with formatting and writer's block. Chat with our intelligent assistant to extract your experience and instantly generate a beautifully formatted, recruiter-ready PDF.
-        </p>
+                    <Space wrap size="middle" className="hero-actions">
+                      <Link to="/builder">
+                        <Button type="primary" size="large" icon={<ArrowRight />} iconPosition="end">
+                          Start Building
+                        </Button>
+                      </Link>
+                      <Link to="/templates">
+                        <Button size="large">Explore Templates</Button>
+                      </Link>
+                    </Space>
 
-        <div className="flex items-center gap-4">
-          <Link to="/builder" className="group flex items-center gap-2 px-8 py-4 bg-black text-white rounded-full font-bold text-lg hover:bg-slate-800 hover:shadow-xl transition-all hover:-translate-y-1">
-            Start Now <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-          </Link>
-          <Link to="/login" className="px-8 py-4 bg-white text-slate-800 rounded-full font-bold text-lg border border-slate-200 hover:bg-slate-50 hover:shadow-md transition">
-            Log in to Vault
-          </Link>
-        </div>
-
-        {/* Feature Cards Showcase */}
-        <div className="mt-24 grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl w-full text-left">
-          <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 flex flex-col items-start gap-4 hover:shadow-xl transition-shadow">
-            <div className="bg-primary/10 p-3 rounded-2xl"><Bot className="w-8 h-8 text-primary" /></div>
-            <h3 className="text-xl font-bold text-slate-900">Conversational UI</h3>
-            <p className="text-slate-600">Just talk to the AI naturally using text or voice. It will ask the right questions to pull out your best points.</p>
-          </div>
-          <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 flex flex-col items-start gap-4 hover:shadow-xl transition-shadow">
-            <div className="bg-primary/20 p-3 rounded-2xl"><Sparkles className="w-8 h-8 text-primary-dark" /></div>
-            <h3 className="text-xl font-bold text-slate-900">Live A4 Preview</h3>
-            <p className="text-slate-600">Watch your resume update in real-time on the right side of the screen with perfect print-ready margins.</p>
-          </div>
-          <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 flex flex-col items-start gap-4 hover:shadow-xl transition-shadow">
-            <div className="bg-primary/10 p-3 rounded-2xl"><FileText className="w-8 h-8 text-primary" /></div>
-            <h3 className="text-xl font-bold text-slate-900">Secure Storage</h3>
-            <p className="text-slate-600">Create an account to securely save multiple versions of your resume and switch templates seamlessly anytime.</p>
-          </div>
-        </div>
-
-        {/* Front View Demonstration Section */}
-        <div className="mt-32 w-full max-w-6xl mx-auto flex flex-col lg:flex-row items-center gap-16 px-4">
-          <div className="w-full lg:w-1/2 flex justify-center">
-            <div className="relative w-full max-w-md aspect-[1/1.4] bg-white rounded-xl shadow-2xl overflow-hidden border border-slate-200">
-              <div className="absolute top-0 left-0 w-full h-2 bg-primary"></div>
-              <div className="p-8">
-                <div className="flex gap-4 items-center border-b border-slate-200 pb-6 mb-6">
-                  <div className="w-16 h-16 bg-slate-200 rounded-full"></div>
-                  <div>
-                    <div className="w-32 h-6 bg-slate-800 rounded mb-2"></div>
-                    <div className="w-24 h-4 bg-primary/80 rounded"></div>
-                  </div>
-                </div>
-                <div className="space-y-6">
-                  <div>
-                    <div className="w-16 h-4 bg-slate-300 rounded mb-3"></div>
-                    <div className="space-y-2">
-                      <div className="w-full h-3 bg-slate-100 rounded"></div>
-                      <div className="w-full h-3 bg-slate-100 rounded"></div>
-                      <div className="w-4/5 h-3 bg-slate-100 rounded"></div>
+                    <div className="hero-stats-grid">
+                      {heroStats.map(({ value, suffix, label }) => (
+                        <Card className="stat-card app-surface" bordered={false} key={label}>
+                          <Statistic value={value} suffix={suffix} />
+                          <Text type="secondary">{label}</Text>
+                        </Card>
+                      ))}
                     </div>
                   </div>
-                  <div>
-                    <div className="w-24 h-4 bg-slate-300 rounded mb-3"></div>
-                    <div className="space-y-4">
-                      <div>
-                        <div className="flex justify-between mb-2">
-                          <div className="w-32 h-3 bg-slate-600 rounded"></div>
-                          <div className="w-16 h-3 bg-primary/50 rounded"></div>
-                        </div>
-                        <div className="w-full h-3 bg-slate-100 rounded mb-1"></div>
-                        <div className="w-5/6 h-3 bg-slate-100 rounded"></div>
+                </Col>
+
+                <Col xs={24} lg={11}>
+                  <div className="hero-visual reveal-up delay-1">
+                    <div className="orb orb-one" />
+                    <div className="orb orb-two" />
+                    <div className="visual-grid" />
+
+                    <Card className="floating-card floating-card-top app-surface" bordered={false}>
+                      <div className="panel-chip">AI assistant</div>
+                      <Title level={4}>Conversation-led resume creation</Title>
+                      <Text type="secondary">
+                        Ask, refine, and structure your content inside a calmer workflow.
+                      </Text>
+                    </Card>
+
+                    <Card className="floating-card floating-card-middle app-surface" bordered={false}>
+                      <div className="panel-row">
+                        <span className="panel-dot" />
+                        <span>Template selection</span>
+                      </div>
+                      <div className="panel-row">
+                        <span className="panel-dot accent" />
+                        <span>Accent and typography</span>
+                      </div>
+                      <div className="panel-row">
+                        <span className="panel-dot warm" />
+                        <span>Export-ready layout</span>
+                      </div>
+                    </Card>
+
+                    <Card className="floating-card floating-card-bottom app-surface" bordered={false}>
+                      <div className="bottom-stat">
+                        <Progress type="circle" percent={92} size={76} strokeColor="#6e7b6f" />
                       </div>
                       <div>
-                        <div className="flex justify-between mb-2">
-                          <div className="w-28 h-3 bg-slate-600 rounded"></div>
-                          <div className="w-16 h-3 bg-primary/50 rounded"></div>
-                        </div>
-                        <div className="w-full h-3 bg-slate-100 rounded mb-1"></div>
-                        <div className="w-3/4 h-3 bg-slate-100 rounded"></div>
+                        <Title level={5}>Confidence boost</Title>
+                        <Text type="secondary">
+                          Structured output, readable sections, and a cleaner final document.
+                        </Text>
                       </div>
-                    </div>
+                    </Card>
                   </div>
+                </Col>
+              </Row>
+            </section>
+
+            <section className="section-block reveal-up delay-1">
+              <div className="section-heading">
+                <Tag color="default">Why it works</Tag>
+                <Title level={2}>Built around structure, motion, and clarity</Title>
+                <Paragraph>
+                  Every surface uses deliberate spacing, layered cards, and soft motion so the page feels
+                  premium instead of crowded.
+                </Paragraph>
+              </div>
+
+              <Row gutter={[20, 20]} className="feature-grid">
+                {featureCards.map(({ icon: Icon, title, text }) => (
+                  <Col xs={24} md={12} xl={8} key={title}>
+                    <Card hoverable className="feature-card app-surface" bordered={false}>
+                      <div className="feature-icon">
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <Title level={4}>{title}</Title>
+                      <Paragraph>{text}</Paragraph>
+                    </Card>
+                  </Col>
+                ))}
+              </Row>
+            </section>
+
+            <section className="section-block split-block reveal-up delay-2">
+              <Row gutter={[24, 24]}>
+                <Col xs={24} lg={12}>
+                  <Card className="roadmap-card app-panel" bordered={false}>
+                    <div className="section-heading compact">
+                      <Tag color="default">Process route</Tag>
+                      <Title level={2}>A clear ladder from idea to export</Title>
+                      <Paragraph>
+                        The journey is broken into readable steps so the experience stays guided and easy to follow.
+                      </Paragraph>
+                    </div>
+
+                    <Steps
+                      direction="vertical"
+                      current={3}
+                      items={processSteps.map(({ title, description }) => ({
+                        title,
+                        description,
+                      }))}
+                    />
+                  </Card>
+                </Col>
+
+                <Col xs={24} lg={12}>
+                  <Card className="proof-card app-panel" bordered={false}>
+                    <div className="section-heading compact">
+                      <Tag color="default">Design method</Tag>
+                      <Title level={2}>Premium feel, without visual noise</Title>
+                      <Paragraph>
+                        The interface combines layered depth, a clean type scale, and restrained motion for a more
+                        composed first impression.
+                      </Paragraph>
+                    </div>
+
+                    <div className="proof-layout">
+                      <Card className="proof-metric app-surface" bordered={false}>
+                        <Statistic value={92} suffix="%" title="layout balance" />
+                      </Card>
+                      <Card className="proof-metric app-surface" bordered={false}>
+                        <Statistic value={4} suffix="x" title="polished sections" />
+                      </Card>
+                      <Card className="proof-metric app-surface" bordered={false}>
+                        <Statistic value={1} suffix="click" title="export flow" />
+                      </Card>
+                    </div>
+
+                    <div className="trust-list">
+                      {trustPoints.map((point) => (
+                        <div className="trust-item" key={point}>
+                          <CheckCircle2 className="h-4 w-4" />
+                          <span>{point}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </Card>
+                </Col>
+              </Row>
+            </section>
+
+            <section className="closing-band app-panel reveal-up delay-2">
+              <div>
+                <Tag color="default">Ready when you are</Tag>
+                <Title level={2}>Create a resume that looks considered before anyone reads the content.</Title>
+              </div>
+
+              <div className="closing-actions">
+                <Link to="/builder">
+                  <Button type="primary" size="large" icon={<ArrowRight />} iconPosition="end">
+                    Start now
+                  </Button>
+                </Link>
+                <Link to="/templates">
+                  <Button size="large">View templates</Button>
+                </Link>
+              </div>
+
+              <div className="closing-points">
+                <div>
+                  <WandSparkles className="h-4 w-4" />
+                  Animated surfaces
+                </div>
+                <div>
+                  <MousePointerClick className="h-4 w-4" />
+                  Intentional interactions
+                </div>
+                <div>
+                  <Download className="h-4 w-4" />
+                  Export-first layout
                 </div>
               </div>
-              <div className="absolute bottom-4 right-4 animate-bounce p-3 bg-primary text-white rounded-full shadow-lg">
-                <Sparkles className="w-5 h-5" />
-              </div>
-            </div>
+            </section>
           </div>
-          
-          <div className="w-full lg:w-1/2 text-left">
-            <h2 className="text-3xl md:text-5xl font-bold text-slate-900 mb-6">
-              Watch your resume build itself.
-            </h2>
-            <p className="text-lg text-slate-600 mb-8 leading-relaxed">
-              Experience the power of our real-time generation. As you chat with our AI, your resume updates simultaneously, keeping you in complete control.
-            </p>
-            
-            <ul className="space-y-4">
-              <li className="flex items-center gap-3 text-slate-700 text-lg">
-                <CheckCircle2 className="w-6 h-6 text-primary flex-shrink-0" /> Real-time A4 preview
-              </li>
-              <li className="flex items-center gap-3 text-slate-700 text-lg">
-                <CheckCircle2 className="w-6 h-6 text-primary flex-shrink-0" /> ATS-friendly formatting
-              </li>
-              <li className="flex items-center gap-3 text-slate-700 text-lg">
-                <CheckCircle2 className="w-6 h-6 text-primary flex-shrink-0" /> Export to high-quality PDF
-              </li>
-            </ul>
+        </main>
 
-            <Link to="/builder" className="mt-10 inline-flex items-center gap-2 px-8 py-4 bg-primary text-white rounded-full font-bold text-lg hover:bg-primary-dark hover:shadow-xl transition-all">
-              Try the Builder <ArrowRight className="w-5 h-5" />
-            </Link>
-          </div>
-        </div>
-      </main>
-
-      <Footer />
-    </div>
+        <Footer />
+      </div>
+    </ConfigProvider>
   );
 }

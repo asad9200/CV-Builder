@@ -13,10 +13,13 @@ class ResumeController extends Controller
      */
     public function index(Request $request)
     {
-        $resumes = Resume::where('user_id', $request->user()->id)
+        $resumes = Resume::with('sections')
+            ->where('user_id', $request->user()->id)
             ->orderBy('updated_at', 'desc')
             ->get()
             ->map(function ($resume) {
+                $progress = $this->calculateDraftProgress($resume);
+
                 return [
                     'id' => $resume->id,
                     'session_id' => $resume->session_id,
@@ -25,6 +28,8 @@ class ResumeController extends Controller
                     'email' => $resume->email,
                     'template_name' => $resume->template_name ?? 'executive',
                     'accent_color' => $resume->accent_color ?? '#1877F2',
+                    'progress' => $progress,
+                    'draft_status' => $progress >= 100 ? 'Ready' : 'Draft',
                     'updated_at' => $resume->updated_at,
                     'created_at' => $resume->created_at,
                 ];
@@ -96,19 +101,81 @@ class ResumeController extends Controller
         $sessionId = $request->input('session_id');
         $userId = $request->user()->id;
 
-        $resume = Resume::where('session_id', $sessionId)->first();
+        $resume = Resume::firstOrCreate(
+            ['session_id' => $sessionId],
+            ['user_id' => $userId]
+        );
 
-        if ($resume) {
-            $resume->user_id = $userId;
-            if ($request->has('template_name')) $resume->template_name = $request->input('template_name');
-            if ($request->has('accent_color')) $resume->accent_color = $request->input('accent_color');
-            if ($request->has('title')) $resume->title = $request->input('title');
-            $resume->save();
+        $resume->user_id = $userId;
+        if ($request->has('template_name')) $resume->template_name = $request->input('template_name');
+        if ($request->has('accent_color')) $resume->accent_color = $request->input('accent_color');
+        if ($request->has('title')) {
+            $resume->title = $request->input('title');
+        } elseif (!$resume->title) {
+            $resume->title = $resume->full_name ? $resume->full_name . "'s CV" : 'Draft CV';
         }
+        $resume->save();
 
         return response()->json([
             'message' => 'Resume saved to your account',
-            'resume' => $resume,
+            'resume' => $resume->fresh(),
         ]);
+    }
+
+    private function calculateDraftProgress(Resume $resume): int
+    {
+        $sections = $resume->relationLoaded('sections') ? $resume->sections : $resume->sections()->get();
+
+        $filledFields = 0;
+        $fields = ['full_name', 'email', 'phone', 'location', 'title', 'summary'];
+
+        foreach ($fields as $field) {
+            if (!empty($resume->{$field})) {
+                $filledFields += 1;
+            }
+        }
+
+        $sectionTypes = ['experience', 'education', 'skills', 'projects'];
+        foreach ($sectionTypes as $sectionType) {
+            if ($this->hasSectionContent($sections, $sectionType)) {
+                $filledFields += 1;
+            }
+        }
+
+        return (int) round(($filledFields / 10) * 100);
+    }
+
+    private function hasSectionContent($sections, string $sectionType): bool
+    {
+        foreach ($sections as $section) {
+            if (strtolower((string) $section->type) !== $sectionType) {
+                continue;
+            }
+
+            $content = $section->content;
+            if (is_string($content)) {
+                $content = json_decode($content, true);
+            }
+
+            if (is_array($content)) {
+                foreach ($content as $item) {
+                    if (is_string($item) && trim($item) !== '') {
+                        return true;
+                    }
+
+                    if (is_array($item) && !empty(array_filter($item, fn ($value) => is_string($value) ? trim($value) !== '' : !empty($value)))) {
+                        return true;
+                    }
+                }
+
+                return !empty(array_filter($content, fn ($value) => is_string($value) ? trim($value) !== '' : !empty($value)));
+            }
+
+            if (!empty($content)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

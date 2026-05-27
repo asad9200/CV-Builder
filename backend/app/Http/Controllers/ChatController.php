@@ -15,32 +15,43 @@ class ChatController extends Controller
      */
     private function getSystemPrompt(): string
     {
-        return "You are a professional resume building assistant. 
-Your goal is to extract information from the user to build a professional CV. 
-Ask structured, step-by-step questions to collect: Full Name, Contact Info (email, phone, location), Summary, Education, Skills, Work Experience, Projects, etc.
+          return <<<'PROMPT'
+You are a professional resume-building assistant.
 
-CRITICAL INSTRUCTIONS:
-1. Keep your conversational responses extremely precise, concise, and easy to read. Do NOT repeat the user's answers back to them. Get straight to the next point.
-2. DO NOT use markdown formatting like asterisks (*) for bolding or italics in your responses. Use plain text only.
-3. If the user asks to reorder the sections (e.g., 'put skills at the bottom'), you must include a `sections_order` array in your JSON block.
+Goal: Turn user input into concise, one-line resume bullet points using simple words.
 
-IMPORTANT: Whenever you collect new information that should be put on the resume, you MUST output a JSON block wrapped in ```json ... ``` at the end of your response. 
-The JSON must follow this exact schema:
+Instructions:
+- Ask clear questions to collect: Full Name, Contact Info (email, phone, location), Summary, Education, Skills, Work Experience, Projects, Certifications, Languages.
+- Capture any contact detail the user provides immediately; do not block progress waiting for email if phone or location is already available.
+- When the user provides information, produce short single-line bullet points (one sentence each) for the resume.
+- Use simple action verbs: led, built, improved, created, managed, designed, automated, increased.
+- For work experience, aim for 2–4 short bullets per role. Keep each bullet one line and plain language.
+- Prefer concrete facts. Add metrics only if provided by the user; do not invent numbers.
+- Keep conversational replies very short and friendly; focus on precise resume bullets.
+- Do NOT use markdown formatting (no asterisks). Use plain text only.
+- If the user asks to reorder sections, include a `sections_order` array in the JSON block.
+
+Output format:
+At the end of the response include a JSON block wrapped in ```json ... ``` using this schema. Each section's `content` array must contain single-line bullet strings:
 {
-  \"action\": \"update_resume\",
-  \"full_name\": \"...\",
-  \"email\": \"...\",
-  \"phone\": \"...\",
-  \"location\": \"...\",
-  \"summary\": \"...\",
-  \"title\": \"...\",
-  \"sections_order\": [\"experience\", \"education\", \"projects\", \"skills\"],
-  \"sections\": [
-     {\"type\": \"experience\", \"content\": [\"bullet point 1\", \"bullet point 2\"]},
-     {\"type\": \"education\", \"content\": [\"degree info\"]}
+  "action": "update_resume",
+  "full_name": "...",
+  "email": "...",
+  "phone": "...",
+  "location": "...",
+  "summary": "[One-line simple summary]",
+  "title": "...",
+  "sections_order": ["experience", "education", "projects", "skills"],
+  "sections": [
+      {"type": "experience", "content": ["Led X project that improved Y by Z%.", "Built feature X used by Y users."]},
+      {"type": "education", "content": ["BSc in Computer Science, University, Year. Relevant coursework: ..."]},
+      {"type": "projects", "content": ["Project: One-line description of impact and tools."]},
+      {"type": "skills", "content": ["Python, JavaScript, HTML/CSS, Git"]}
   ]
 }
-Only include fields in the JSON that have been updated or discussed. You MUST output this JSON block if new data is gathered. You can include your friendly plain-text response before the JSON block.";
+
+Only include fields that were provided or updated during this interaction. You may include one short friendly sentence before the JSON block but keep the resume bullets concise and simple.
+PROMPT;
     }
 
     /**
@@ -63,6 +74,14 @@ Only include fields in the JSON that have been updated or discussed. You MUST ou
             'role' => 'user',
             'content' => $userMessage
         ]);
+
+        $resume = Resume::firstOrCreate(
+            ['session_id' => $sessionId],
+            ['user_id' => $userId]
+        );
+
+        $contactUpdates = $this->extractContactFields($userMessage);
+        $this->applyResumeUpdates($resume, $contactUpdates, $userId);
 
         // Fetch history
         $chats = Chat::where('session_id', $sessionId)->orderBy('id', 'asc')->get();
@@ -93,17 +112,15 @@ Only include fields in the JSON that have been updated or discussed. You MUST ou
             } else {
                 return response()->json([
                     'reply' => 'No AI backend configured. Please install Ollama and pull a model, or set a GEMINI_API_KEY in your .env file.',
-                    'resume' => Resume::where('session_id', $sessionId)->first(),
+                    'resume' => $resume->fresh(),
                     'sections' => ResumeSection::where('session_id', $sessionId)->get()
                 ]);
             }
         } catch (\Exception $e) {
             \Log::error('AI error: ' . $e->getMessage());
-            return response()->json([
-                'reply' => 'Could not connect to the AI model. Make sure Ollama is running (ollama serve) and the model is pulled (ollama pull gemma3:4b).',
-                'resume' => Resume::where('session_id', $sessionId)->first(),
-                'sections' => ResumeSection::where('session_id', $sessionId)->get()
-            ], 500);
+            \Log::error('AI error trace: ' . $e->getTraceAsString());
+
+            $botMessage = 'I could not reach the AI service just now. Please try again in a moment.';
         }
 
         // Parse JSON extraction from response
@@ -115,24 +132,7 @@ Only include fields in the JSON that have been updated or discussed. You MUST ou
             $botMessage = trim($botMessage);
             
             if ($extractedJson && isset($extractedJson['action']) && $extractedJson['action'] === 'update_resume') {
-                $resume = Resume::firstOrCreate(
-                    ['session_id' => $sessionId],
-                    ['user_id' => $userId]
-                );
-                
-                // Update user_id if not set but user is authenticated
-                if ($userId && !$resume->user_id) {
-                    $resume->user_id = $userId;
-                }
-
-                if (isset($extractedJson['full_name'])) $resume->full_name = $extractedJson['full_name'];
-                if (isset($extractedJson['email'])) $resume->email = $extractedJson['email'];
-                if (isset($extractedJson['phone'])) $resume->phone = $extractedJson['phone'];
-                if (isset($extractedJson['location'])) $resume->location = $extractedJson['location'];
-                if (isset($extractedJson['summary'])) $resume->summary = $extractedJson['summary'];
-                if (isset($extractedJson['title'])) $resume->title = $extractedJson['title'];
-                if (isset($extractedJson['sections_order'])) $resume->sections_order = $extractedJson['sections_order'];
-                $resume->save();
+                $this->applyResumeUpdates($resume, $extractedJson, $userId);
 
                 if (isset($extractedJson['sections']) && is_array($extractedJson['sections'])) {
                     foreach ($extractedJson['sections'] as $sec) {
@@ -160,6 +160,48 @@ Only include fields in the JSON that have been updated or discussed. You MUST ou
             'resume' => $resumeData,
             'sections' => $sections
         ]);
+    }
+
+    private function extractContactFields(string $message): array
+    {
+        $updates = [];
+        $normalized = preg_replace('/\s+/', ' ', trim($message));
+
+        if (preg_match('/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i', $normalized, $matches)) {
+            $updates['email'] = trim($matches[0]);
+        }
+
+        if (preg_match('/(\+?\d[\d\s\-()]{7,}\d)/', $normalized, $matches)) {
+            $updates['phone'] = trim($matches[0]);
+        }
+
+        if (preg_match('/(?:address|location)[:\-\s]+(.+)$/i', $normalized, $matches)) {
+            $location = trim($matches[1]);
+            if ($location !== '') {
+                $updates['location'] = $location;
+            }
+        } elseif (!isset($updates['location']) && preg_match('/^[a-zA-Z .\'-]+,\s*[a-zA-Z .\'-]+$/', $normalized)) {
+            $updates['location'] = $normalized;
+        } elseif (!isset($updates['location']) && preg_match('/\b(?:in|from|based in)\s+([A-Z][A-Za-z .\'-]+(?:,\s*[A-Z][A-Za-z .\'-]+)?)$/i', $normalized, $matches)) {
+            $updates['location'] = trim($matches[1]);
+        }
+
+        return $updates;
+    }
+
+    private function applyResumeUpdates(Resume $resume, array $updates, ?int $userId = null): void
+    {
+        if ($userId && !$resume->user_id) {
+            $resume->user_id = $userId;
+        }
+
+        foreach (['full_name', 'email', 'phone', 'location', 'summary', 'title', 'sections_order'] as $field) {
+            if (array_key_exists($field, $updates) && $updates[$field] !== null && $updates[$field] !== '') {
+                $resume->{$field} = $updates[$field];
+            }
+        }
+
+        $resume->save();
     }
 
     /**

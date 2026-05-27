@@ -4,6 +4,7 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
+import { Badge, Card, Col, Empty, Progress, Row, Space, Statistic, Tag } from 'antd';
 import {
   FileText,
   Plus,
@@ -25,19 +26,21 @@ type ResumeItem = {
   email: string | null;
   template_name: string;
   accent_color: string;
+  progress: number;
+  draft_status: 'Draft' | 'Ready';
   updated_at: string;
   created_at: string;
 };
 
 const TEMPLATE_COLORS: Record<string, string> = {
-  executive: '#1877F2',
-  minimal: '#334155',
-  sidebar: '#0891b2',
-  creative: '#8b5cf6',
-  modern: '#059669',
-  classic: '#92400e',
-  tech: '#1e293b',
-  elegant: '#7c3aed',
+  executive: '#6e7b6f',
+  minimal: '#5f695f',
+  sidebar: '#728175',
+  creative: '#8a7f74',
+  modern: '#6f8478',
+  classic: '#8d7d69',
+  tech: '#596164',
+  elegant: '#7a7480',
 };
 
 export default function Dashboard() {
@@ -46,6 +49,12 @@ export default function Dashboard() {
   const [resumes, setResumes] = useState<ResumeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState<number | null>(null);
+
+  const draftResumes = resumes.filter((resume) => resume.progress < 100);
+  const readyResumes = resumes.filter((resume) => resume.progress >= 100);
+  const averageProgress = resumes.length
+    ? Math.round(resumes.reduce((sum, resume) => sum + resume.progress, 0) / resumes.length)
+    : 0;
 
   useEffect(() => {
     fetchResumes();
@@ -91,158 +100,224 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+    <div className="app-page min-h-screen flex flex-col font-sans">
       <Navbar />
 
-      <main className="flex-1 pt-10 pb-20 px-6">
-        <div className="max-w-6xl mx-auto">
-          {/* Header */}
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-10">
+      <main className="flex-1 px-4 py-10 md:py-14">
+        <div className="app-shell">
+          <div className="flex flex-col gap-4 mb-10 md:flex-row md:items-end md:justify-between">
             <div>
-              <h1 className="text-3xl md:text-4xl font-extrabold text-slate-900">
-                Welcome back, {user?.name?.split(' ')[0] || 'there'} 👋
+              <Tag color="default" className="mb-3">Draft workspace</Tag>
+              <h1 className="text-3xl md:text-4xl font-semibold tracking-tight text-slate-900">
+                Welcome back, {user?.name?.split(' ')[0] || 'there'}
               </h1>
-              <p className="text-slate-500 mt-2 text-lg">
-                Manage your resumes and create new ones.
+              <p className="text-slate-600 mt-2 text-base md:text-lg max-w-2xl">
+                Every started CV is stored here as a draft with its creation date and completion progress.
               </p>
             </div>
             <Link
               to="/builder"
-              className="flex items-center gap-2 px-6 py-3 bg-[#1877F2] text-white rounded-xl font-bold hover:bg-[#166fe5] hover:shadow-lg transition-all"
+              className="app-button-primary inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-medium transition"
             >
-              <Plus className="w-5 h-5" /> Create New CV
+              <Plus className="w-5 h-5" /> Start New Draft
             </Link>
           </div>
 
-          {/* Stats Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
-            <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 bg-blue-50 rounded-xl">
-                  <FileText className="w-5 h-5 text-[#1877F2]" />
-                </div>
-                <span className="text-sm font-semibold text-slate-500">Total Resumes</span>
-              </div>
-              <p className="text-3xl font-extrabold text-slate-900">{resumes.length}</p>
-            </div>
-            <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 bg-purple-50 rounded-xl">
-                  <LayoutTemplate className="w-5 h-5 text-purple-600" />
-                </div>
-                <span className="text-sm font-semibold text-slate-500">Templates Used</span>
-              </div>
-              <p className="text-3xl font-extrabold text-slate-900">
-                {new Set(resumes.map((r) => r.template_name)).size}
-              </p>
-            </div>
-            <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 bg-emerald-50 rounded-xl">
-                  <Sparkles className="w-5 h-5 text-emerald-600" />
-                </div>
-                <span className="text-sm font-semibold text-slate-500">AI Powered</span>
-              </div>
-              <p className="text-3xl font-extrabold text-slate-900">100%</p>
-            </div>
-          </div>
+          <Row gutter={[16, 16]} className="mb-10">
+            <Col xs={24} md={8}>
+              <Card className="app-glass app-glass-hover rounded-2xl border-0" bordered={false}>
+                <Space className="w-full justify-between" align="start">
+                  <div>
+                    <p className="text-sm font-medium text-slate-500 mb-2">Total Drafts</p>
+                    <Statistic value={resumes.length} valueStyle={{ color: '#0f172a', fontWeight: 700 }} />
+                  </div>
+                  <div className="p-3 rounded-2xl app-soft-bg text-[var(--app-accent)]">
+                    <FileText className="w-5 h-5" />
+                  </div>
+                </Space>
+              </Card>
+            </Col>
+            <Col xs={24} md={8}>
+              <Card className="app-glass app-glass-hover rounded-2xl border-0" bordered={false}>
+                <Space className="w-full justify-between" align="start">
+                  <div>
+                    <p className="text-sm font-medium text-slate-500 mb-2">Average Completion</p>
+                    <Statistic value={averageProgress} suffix="%" valueStyle={{ color: '#0f172a', fontWeight: 700 }} />
+                  </div>
+                  <div className="p-3 rounded-2xl app-soft-bg text-[var(--app-accent)]">
+                    <Sparkles className="w-5 h-5" />
+                  </div>
+                </Space>
+              </Card>
+            </Col>
+            <Col xs={24} md={8}>
+              <Card className="app-glass app-glass-hover rounded-2xl border-0" bordered={false}>
+                <Space className="w-full justify-between" align="start">
+                  <div>
+                    <p className="text-sm font-medium text-slate-500 mb-2">Templates Used</p>
+                    <Statistic value={new Set(resumes.map((r) => r.template_name)).size} valueStyle={{ color: '#0f172a', fontWeight: 700 }} />
+                  </div>
+                  <div className="p-3 rounded-2xl app-soft-bg text-[var(--app-accent)]">
+                    <LayoutTemplate className="w-5 h-5" />
+                  </div>
+                </Space>
+              </Card>
+            </Col>
+          </Row>
 
-          {/* Resumes Grid */}
           {loading ? (
             <div className="flex items-center justify-center py-20">
-              <div className="w-10 h-10 border-3 border-slate-200 border-t-[#1877F2] rounded-full animate-spin" />
+              <div className="w-10 h-10 border-3 border-slate-200 border-t-[var(--app-accent)] rounded-full animate-spin" />
             </div>
           ) : resumes.length === 0 ? (
-            <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-16 text-center">
-              <div className="inline-flex p-4 bg-blue-50 rounded-2xl mb-6">
-                <FileText className="w-10 h-10 text-[#1877F2]" />
+            <Card className="app-glass app-glass-hover rounded-3xl p-8 md:p-16 text-center border-0" bordered={false}>
+              <div className="inline-flex p-4 app-soft-bg rounded-2xl mb-6">
+                <FileText className="w-10 h-10 text-[var(--app-accent)]" />
               </div>
-              <h3 className="text-2xl font-bold text-slate-900 mb-3">No resumes yet</h3>
+              <h3 className="text-2xl font-semibold text-slate-900 mb-3">No drafts yet</h3>
               <p className="text-slate-500 mb-8 max-w-md mx-auto">
-                Create your first AI-powered resume and it will appear here. You can save, edit, and manage all your CVs from this dashboard.
+                Start a CV in the builder and it will appear here automatically as a draft with progress tracking.
               </p>
               <Link
                 to="/builder"
-                className="inline-flex items-center gap-2 px-8 py-4 bg-[#1877F2] text-white rounded-xl font-bold hover:bg-[#166fe5] hover:shadow-lg transition-all"
+                className="app-button-primary inline-flex items-center gap-2 rounded-full px-8 py-4 text-sm font-medium transition"
               >
-                Create Your First CV <ArrowRight className="w-5 h-5" />
+                Create Your First Draft <ArrowRight className="w-5 h-5" />
               </Link>
-            </div>
+            </Card>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {resumes.map((resume) => (
-                <div
-                  key={resume.id}
-                  className="bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-xl transition-all group overflow-hidden"
-                >
-                  {/* Color Bar */}
-                  <div
-                    className="h-2 w-full"
-                    style={{ background: resume.accent_color || TEMPLATE_COLORS[resume.template_name] || '#1877F2' }}
-                  />
-
-                  <div className="p-6">
-                    {/* Template Badge */}
-                    <div className="flex items-center justify-between mb-4">
-                      <span
-                        className="text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider"
-                        style={{
-                          background: `${TEMPLATE_COLORS[resume.template_name] || '#1877F2'}15`,
-                          color: TEMPLATE_COLORS[resume.template_name] || '#1877F2',
-                        }}
-                      >
-                        {resume.template_name}
-                      </span>
-                    </div>
-
-                    {/* Title & Info */}
-                    <h3 className="text-lg font-bold text-slate-900 mb-1 truncate">
-                      {resume.title}
-                    </h3>
-                    {resume.email && (
-                      <p className="text-sm text-slate-400 mb-4 truncate">{resume.email}</p>
-                    )}
-
-                    {/* Date */}
-                    <div className="flex items-center gap-1.5 text-xs text-slate-400 mb-5">
-                      <Clock className="w-3.5 h-3.5" />
-                      Last edited: {formatDate(resume.updated_at)}
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => handleContinueEditing(resume)}
-                        className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-semibold hover:bg-slate-800 transition-all"
-                      >
-                        <Edit3 className="w-4 h-4" /> Edit
-                      </button>
-                      <button
-                        onClick={() => handleDelete(resume.id)}
-                        disabled={deleting === resume.id}
-                        className="p-2.5 bg-red-50 text-red-500 rounded-xl hover:bg-red-100 transition-all disabled:opacity-50"
-                      >
-                        {deleting === resume.id ? (
-                          <div className="w-4 h-4 border-2 border-red-300 border-t-red-500 rounded-full animate-spin" />
-                        ) : (
-                          <Trash2 className="w-4 h-4" />
-                        )}
-                      </button>
-                    </div>
+            <div className="space-y-10">
+              <section>
+                <div className="flex items-end justify-between gap-4 mb-5">
+                  <div>
+                    <Tag color="default">Drafts in progress</Tag>
+                    <h2 className="text-2xl font-semibold tracking-tight text-slate-900 mt-3">Draft section</h2>
                   </div>
+                  <span className="text-sm text-slate-500">{draftResumes.length} active drafts</span>
                 </div>
-              ))}
 
-              {/* New Resume Card */}
+                {draftResumes.length === 0 ? (
+                  <Card className="app-glass app-glass-hover rounded-3xl border-0" bordered={false}>
+                    <Empty description="No draft CVs yet" />
+                  </Card>
+                ) : (
+                  <Row gutter={[20, 20]}>
+                    {draftResumes.map((resume) => (
+                      <Col xs={24} md={12} xl={8} key={resume.id}>
+                        <Card hoverable bordered={false} className="app-glass app-glass-hover rounded-3xl overflow-hidden h-full border-0" bodyStyle={{ padding: 0 }}>
+                          <div className="h-2 w-full" style={{ background: resume.accent_color || TEMPLATE_COLORS[resume.template_name] || '#6e7b6f' }} />
+                          <div className="p-6 flex flex-col gap-4">
+                            <div className="flex items-start justify-between gap-4">
+                              <div>
+                                <Tag color="default">{resume.draft_status}</Tag>
+                                <h3 className="text-lg font-bold text-slate-900 mt-3 mb-1 truncate">{resume.title}</h3>
+                                <p className="text-sm text-slate-500 truncate">{resume.email || 'Email not added yet'}</p>
+                              </div>
+                              <Badge status={resume.progress >= 100 ? 'success' : 'processing'} text={`${resume.progress}%`} />
+                            </div>
+
+                            <Progress percent={resume.progress} strokeColor={resume.accent_color || TEMPLATE_COLORS[resume.template_name] || '#6e7b6f'} />
+
+                            <div className="flex items-center gap-1.5 text-xs text-slate-400">
+                              <Clock className="w-3.5 h-3.5" />
+                              Started: {formatDate(resume.created_at)}
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => handleContinueEditing(resume)}
+                                className="flex-1 flex items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:border-[var(--app-accent)] hover:text-[var(--app-accent)] transition-all"
+                              >
+                                <Edit3 className="w-4 h-4" /> Continue
+                              </button>
+                              <button
+                                onClick={() => handleDelete(resume.id)}
+                                disabled={deleting === resume.id}
+                                className="p-2.5 rounded-full bg-red-50 text-red-500 hover:bg-red-100 transition-all disabled:opacity-50"
+                              >
+                                {deleting === resume.id ? (
+                                  <div className="w-4 h-4 border-2 border-red-300 border-t-red-500 rounded-full animate-spin" />
+                                ) : (
+                                  <Trash2 className="w-4 h-4" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        </Card>
+                      </Col>
+                    ))}
+                  </Row>
+                )}
+              </section>
+
+              {readyResumes.length > 0 && (
+                <section>
+                  <div className="flex items-end justify-between gap-4 mb-5">
+                    <div>
+                      <Tag color="default">Completed</Tag>
+                      <h2 className="text-2xl font-semibold tracking-tight text-slate-900 mt-3">Ready CVs</h2>
+                    </div>
+                    <span className="text-sm text-slate-500">{readyResumes.length} ready to export</span>
+                  </div>
+
+                  <Row gutter={[20, 20]}>
+                    {readyResumes.map((resume) => (
+                      <Col xs={24} md={12} xl={8} key={resume.id}>
+                        <Card hoverable bordered={false} className="app-glass app-glass-hover rounded-3xl overflow-hidden h-full border-0" bodyStyle={{ padding: 0 }}>
+                          <div className="h-2 w-full" style={{ background: resume.accent_color || TEMPLATE_COLORS[resume.template_name] || '#6e7b6f' }} />
+                          <div className="p-6 flex flex-col gap-4">
+                            <div className="flex items-start justify-between gap-4">
+                              <div>
+                                <Tag color="default">{resume.draft_status}</Tag>
+                                <h3 className="text-lg font-bold text-slate-900 mt-3 mb-1 truncate">{resume.title}</h3>
+                                <p className="text-sm text-slate-500 truncate">{resume.email || 'Email not added yet'}</p>
+                              </div>
+                              <Badge status="success" text={`${resume.progress}%`} />
+                            </div>
+
+                            <Progress percent={resume.progress} strokeColor="var(--app-accent)" />
+
+                            <div className="flex items-center gap-1.5 text-xs text-slate-400">
+                              <Clock className="w-3.5 h-3.5" />
+                              Completed: {formatDate(resume.updated_at)}
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => handleContinueEditing(resume)}
+                                className="flex-1 flex items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:border-[var(--app-accent)] hover:text-[var(--app-accent)] transition-all"
+                              >
+                                <Edit3 className="w-4 h-4" /> View
+                              </button>
+                              <button
+                                onClick={() => handleDelete(resume.id)}
+                                disabled={deleting === resume.id}
+                                className="p-2.5 rounded-full bg-red-50 text-red-500 hover:bg-red-100 transition-all disabled:opacity-50"
+                              >
+                                {deleting === resume.id ? (
+                                  <div className="w-4 h-4 border-2 border-red-300 border-t-red-500 rounded-full animate-spin" />
+                                ) : (
+                                  <Trash2 className="w-4 h-4" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        </Card>
+                      </Col>
+                    ))}
+                  </Row>
+                </section>
+              )}
+
               <Link
                 to="/builder"
-                className="bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200 p-6 flex flex-col items-center justify-center gap-4 hover:border-[#1877F2] hover:bg-blue-50/30 transition-all min-h-[240px] group"
+                className="rounded-2xl border-2 border-dashed border-slate-200 p-6 flex flex-col items-center justify-center gap-4 hover:border-[var(--app-accent)] hover:bg-[var(--app-accent-soft)] transition-all min-h-[220px] group app-surface"
               >
                 <div className="p-3 bg-white rounded-2xl shadow-sm group-hover:shadow-md transition-all">
-                  <Plus className="w-8 h-8 text-slate-400 group-hover:text-[#1877F2] transition-colors" />
+                  <Plus className="w-8 h-8 text-slate-400 group-hover:text-[var(--app-accent)] transition-colors" />
                 </div>
-                <span className="text-sm font-bold text-slate-400 group-hover:text-[#1877F2] transition-colors">
-                  Create New CV
+                <span className="text-sm font-medium text-slate-400 group-hover:text-[var(--app-accent)] transition-colors">
+                  Create New Draft
                 </span>
               </Link>
             </div>

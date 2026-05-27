@@ -11,13 +11,13 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: '#f8fafc',
+        background: 'var(--app-bg)',
       }}>
         <div style={{
           width: 40,
           height: 40,
-          border: '3px solid #e2e8f0',
-          borderTopColor: '#1877F2',
+          border: '3px solid rgba(98, 112, 127, 0.18)',
+          borderTopColor: 'var(--app-accent)',
           borderRadius: '50%',
           animation: 'spin 0.8s linear infinite',
         }} />

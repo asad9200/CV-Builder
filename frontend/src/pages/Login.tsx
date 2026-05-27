@@ -2,21 +2,22 @@ import { Link, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { Alert, Button, Card, Form, Input, Typography } from 'antd';
+
+const { Title, Paragraph } = Typography;
 
 export default function Login() {
   const navigate = useNavigate();
   const { login } = useAuth();
+  const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleLogin = async (values: { email: string; password: string }) => {
     setLoading(true);
     setError('');
     try {
-      await login(email, password);
+      await login(values.email, values.password);
       navigate('/dashboard');
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.response?.data?.errors?.email?.[0] || 'Login failed. Please check your credentials.';
@@ -27,52 +28,43 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+    <div className="app-page min-h-screen flex flex-col font-sans">
       <Navbar />
-      <div className="flex-1 flex items-center justify-center p-6 bg-gradient-to-br from-[#1877F2]/5 to-[#1877F2]/15">
-        <div className="w-full max-w-md bg-white rounded-3xl shadow-[0_20px_50px_-12px_rgb(0,0,0,0.15)] p-8">
-          <h2 className="text-3xl font-extrabold text-slate-900 mb-2 text-center">Welcome Back</h2>
-          <p className="text-slate-500 mb-8 text-center text-[15px]">Sign in to access your stored resumes.</p>
-          
-          {error && (
-            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm text-center">
-              {error}
-            </div>
-          )}
+      <div className="flex-1 flex items-center justify-center px-4 py-10 md:py-14">
+        <Card className="app-glass app-glass-hover w-full max-w-md rounded-[28px] border-0" bodyStyle={{ padding: 32 }}>
+          <div className="text-center mb-8">
+            <Title level={2} className="!mb-2">Welcome Back</Title>
+            <Paragraph className="!mb-0 text-slate-600">Sign in to access your stored resumes.</Paragraph>
+          </div>
 
-          <form onSubmit={handleLogin} className="space-y-5">
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-1.5 ml-1">Email Address</label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-5 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1877F2] transition-shadow placeholder-slate-400"
+          {error && <Alert className="mb-4" type="error" showIcon message={error} />}
+
+          <Form form={form} layout="vertical" onFinish={handleLogin} requiredMark={false}>
+            <Form.Item label="Email Address" name="email" rules={[{ required: true, type: 'email', message: 'Enter a valid email address' }]}>
+              <Input
+                size="large"
                 placeholder="you@example.com"
+                className="app-glass"
               />
-            </div>
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-1.5 ml-1">Password</label>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-5 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1877F2] transition-shadow placeholder-slate-400"
-                placeholder="••••••••"
-              />
-            </div>
-            
-            <button disabled={loading} type="submit" className="w-full py-3.5 bg-[#1877F2] text-white font-bold rounded-xl mt-4 hover:bg-[#166fe5] hover:shadow-lg transition-all disabled:opacity-70 flex justify-center">
-              {loading ? <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span> : 'Sign in'}
-            </button>
-          </form>
+            </Form.Item>
 
-          <p className="mt-8 text-center text-[15px] text-slate-600">
-            Don't have an account? <Link to="/register" className="text-[#1877F2] font-bold hover:underline">Sign up</Link>
+            <Form.Item label="Password" name="password" rules={[{ required: true, message: 'Enter your password' }]}>
+              <Input.Password
+                size="large"
+                placeholder="••••••••"
+                className="app-glass"
+              />
+            </Form.Item>
+
+            <Button htmlType="submit" type="primary" size="large" block loading={loading} className="mt-2">
+              Sign in
+            </Button>
+          </Form>
+
+          <p className="mt-8 text-center text-sm md:text-[15px] text-slate-600">
+            Don't have an account? <Link to="/register" className="font-medium text-[var(--app-accent)] hover:underline">Sign up</Link>
           </p>
-        </div>
+        </Card>
       </div>
     </div>
   );
