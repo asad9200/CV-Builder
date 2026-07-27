@@ -1,5 +1,5 @@
 import { Navigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 
 export default function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, loading } = useAuth();
@@ -11,13 +11,13 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'var(--app-bg)',
+        background: '#f8fafc',
       }}>
         <div style={{
           width: 40,
           height: 40,
-          border: '3px solid rgba(98, 112, 127, 0.18)',
-          borderTopColor: 'var(--app-accent)',
+          border: '3px solid #e2e8f0',
+          borderTopColor: '#1877F2',
           borderRadius: '50%',
           animation: 'spin 0.8s linear infinite',
         }} />

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Avatar,
@@ -39,17 +39,36 @@ import * as pdfjsLib from 'pdfjs-dist/build/pdf.mjs';
 import './Builder.css';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
+import { API_URL } from '../config/api';
 
 const { Title, Text } = Typography;
-const API_URL = 'http://127.0.0.1:8000/api';
+
+type SectionData = {
+  type?: string;
+  content?: unknown[];
+  [key: string]: unknown;
+};
+
+type ResumeData = {
+  full_name?: string;
+  title?: string;
+  summary?: string;
+  email?: string;
+  phone?: string;
+  location?: string;
+  sections_order?: string[];
+  template_name?: string;
+  accent_color?: string;
+  [key: string]: unknown;
+};
 
 type ChatMessage = {
   id: number;
   role: 'user' | 'bot';
   content: string;
   structured?: boolean;
-  sections?: any[]; // resume sections when structured is true
+  sections?: SectionData[]; // resume sections when structured is true
 };
 
 const TEMPLATE_OPTIONS = [
@@ -130,10 +149,10 @@ export default function Builder() {
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [resumeData, setResumeData] = useState<any>({});
-  const [sections, setSections] = useState<any[]>([]);
+  const [resumeData, setResumeData] = useState<ResumeData>({});
+  const [sections, setSections] = useState<SectionData[]>([]);
   const [template, setTemplate] = useState(searchParams.get('template') || 'executive');
-  const [accentColor, setAccentColor] = useState('#6e7b6f');
+  const [accentColor, setAccentColor] = useState('#62707f');
   const [fontFamily, setFontFamily] = useState(FONT_OPTIONS[0].value);
   const [isListening, setIsListening] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -168,7 +187,7 @@ export default function Builder() {
       setSections([]);
       setInput('');
     }
-  }, []);
+  }, [searchParams]);
 
   useEffect(() => {
     if (!isAuthenticated || !sessionId) return;
@@ -204,8 +223,8 @@ export default function Builder() {
       if (res.data.sections) setSections(res.data.sections);
       if (res.data.resume?.template_name) setTemplate(res.data.resume.template_name);
       if (res.data.resume?.accent_color) setAccentColor(res.data.resume.accent_color);
-      if (res.data.chats?.length) {
-        setChatMessages(res.data.chats.map((c: any) => ({ id: c.id, role: c.role, content: c.content })));
+      if (Array.isArray(res.data.chats) && res.data.chats.length) {
+        setChatMessages(res.data.chats.map((c: { id: number; role: 'user' | 'bot'; content: string }) => ({ id: c.id, role: c.role, content: c.content })));
       }
     } catch {
       console.error('Failed to load resume');
@@ -271,7 +290,7 @@ export default function Builder() {
     }
 
     if (Object.keys(next).length > 0) {
-      setResumeData((prev: any) => ({ ...prev, ...next }));
+      setResumeData((prev) => ({ ...prev, ...next }));
     }
   };
 
@@ -315,7 +334,7 @@ export default function Builder() {
       }
 
       if (res.data.resume) {
-        setResumeData((prev: any) => ({ ...prev, ...res.data.resume }));
+        setResumeData((prev) => ({ ...prev, ...res.data.resume }));
       }
       if (res.data.sections) setSections(res.data.sections);
     } catch (error) {
@@ -342,8 +361,20 @@ export default function Builder() {
     setTemplate(nextTemplate);
   };
 
+  type SpeechRecognitionConstructor = new () => {
+    lang: string;
+    onresult: (event: SpeechRecognitionEvent) => void;
+    onerror: (event: Event) => void;
+    onend: () => void;
+    start: () => void;
+  };
+
   const onVoiceInput = () => {
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const speechWindow = window as unknown as {
+      SpeechRecognition?: SpeechRecognitionConstructor;
+      webkitSpeechRecognition?: SpeechRecognitionConstructor;
+    };
+    const SR = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
     if (!SR) {
       message.info('Voice recognition is not supported in this browser.');
       return;
@@ -353,7 +384,7 @@ export default function Builder() {
     recognition.lang = 'en-US';
     setIsListening(true);
 
-    recognition.onresult = (event: any) => {
+    recognition.onresult = (event: SpeechRecognitionEvent) => {
       const transcript = event.results[0][0].transcript;
       setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
     };
@@ -381,7 +412,12 @@ export default function Builder() {
       const page = await pdf.getPage(pageNumber);
       const textContent = await page.getTextContent();
       const pageText = textContent.items
-        .map((item: any) => ('str' in item ? item.str : ''))
+        .map((item: unknown) => {
+          if (typeof item === 'object' && item !== null && 'str' in item) {
+            return (item as { str?: string }).str || '';
+          }
+          return '';
+        })
         .filter(Boolean)
         .join(' ')
         .trim();
@@ -394,7 +430,7 @@ export default function Builder() {
     return pageTexts.join('\n\n');
   };
 
-  const onUploadContext = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const onUploadContext = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
@@ -439,76 +475,78 @@ export default function Builder() {
     resumeData.summary ||
     'A concise professional summary appears here once you provide your profile details to the assistant.';
 
-  const formatSectionItem = (item: any) => {
-    if (typeof item === 'string') return item;
-    if (!item || typeof item !== 'object') return '';
-
-    const preferredKeys = [
-      'title',
-      'role',
-      'company',
-      'institution',
-      'location',
-      'date',
-      'dates',
-      'description',
-    ];
-
-    const values = preferredKeys
-      .map((key) => item[key])
-      .filter((value) => typeof value === 'string' && value.trim().length > 0);
-
-    if (values.length > 0) return values.join(' • ');
-    return Object.values(item)
-      .filter((value) => typeof value === 'string' && value.trim().length > 0)
-      .join(' • ');
-  };
-
-  const toReadableLine = (sectionType: string, item: any) => {
-    if (typeof item === 'string') return item;
-    if (!item || typeof item !== 'object') return '';
-
-    const title = item.title || item.role || item.position || item.name || item.degree || '';
-    const org = item.company || item.organization || item.institution || item.school || '';
-    const location = item.location || '';
-    const dates = item.dates || item.date || item.year || item.duration || '';
-    const description = item.description || item.details || '';
-
-    if (sectionType === 'experience') {
-      const main = [title, org && `at ${org}`].filter(Boolean).join(' ');
-      const tail = [location, dates && `(${dates})`].filter(Boolean).join(' ');
-      const sentence = [main, tail].filter(Boolean).join(' ');
-      return description ? `${sentence}. ${description}`.trim() : sentence;
-    }
-
-    if (sectionType === 'education') {
-      const main = [title, org && `from ${org}`].filter(Boolean).join(' ');
-      const tail = [location, dates].filter(Boolean).join(', ');
-      return [main, tail].filter(Boolean).join(', ');
-    }
-
-    if (sectionType === 'projects') {
-      const main = title || org || 'Project';
-      const details = [description, dates && `Timeline: ${dates}`].filter(Boolean).join(' ');
-      return details ? `${main}: ${details}` : main;
-    }
-
-    if (sectionType === 'skills') {
-      if (Array.isArray(item.skills)) return item.skills.join(', ');
-      return formatSectionItem(item);
-    }
-
-    return formatSectionItem(item);
-  };
-
   const displaySections = useMemo<RenderSection[]>(() => {
+    const formatSectionItem = (item: unknown) => {
+      if (typeof item === 'string') return item;
+      if (!item || typeof item !== 'object') return '';
+
+      const preferredKeys = [
+        'title',
+        'role',
+        'company',
+        'institution',
+        'location',
+        'date',
+        'dates',
+        'description',
+      ];
+
+      const values = preferredKeys
+        .map((key) => (item as Record<string, unknown>)[key])
+        .filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
+
+      if (values.length > 0) return values.join(' • ');
+      return Object.values(item)
+        .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+        .join(' • ');
+    };
+
+    const toReadableLine = (sectionType: string, item: unknown) => {
+      if (typeof item === 'string') return item;
+      if (!item || typeof item !== 'object') return '';
+
+      const typedItem = item as Record<string, unknown>;
+      const title = String(typedItem.title || typedItem.role || typedItem.position || typedItem.name || typedItem.degree || '');
+      const org = String(typedItem.company || typedItem.organization || typedItem.institution || typedItem.school || '');
+      const location = String(typedItem.location || '');
+      const dates = String(typedItem.dates || typedItem.date || typedItem.year || typedItem.duration || '');
+      const description = String(typedItem.description || typedItem.details || '');
+
+      if (sectionType === 'experience') {
+        const main = [title, org && `at ${org}`].filter(Boolean).join(' ');
+        const tail = [location, dates && `(${dates})`].filter(Boolean).join(' ');
+        const sentence = [main, tail].filter(Boolean).join(' ');
+        return description ? `${sentence}. ${description}`.trim() : sentence;
+      }
+
+      if (sectionType === 'education') {
+        const main = [title, org && `from ${org}`].filter(Boolean).join(' ');
+        const tail = [location, dates].filter(Boolean).join(', ');
+        return [main, tail].filter(Boolean).join(', ');
+      }
+
+      if (sectionType === 'projects') {
+        const main = title || org || 'Project';
+        const details = [description, dates && `Timeline: ${dates}`].filter(Boolean).join(' ');
+        return details ? `${main}: ${details}` : main;
+      }
+
+      if (sectionType === 'skills') {
+        if (Array.isArray((item as Record<string, unknown>).skills)) {
+          return ((item as Record<string, unknown>).skills as string[]).join(', ');
+        }
+        return formatSectionItem(item);
+      }
+
+      return formatSectionItem(item);
+    };
     const grouped = new Map<string, string[]>();
 
     sortedSections.forEach((section) => {
-      const normalizedType = normalizeSectionType(section.type);
+      const normalizedType = normalizeSectionType(section.type || '');
       const existing = grouped.get(normalizedType) || [];
-      const lines = (section.content || [])
-        .map((item: any) => toReadableLine(normalizedType, item))
+      const lines = (Array.isArray(section.content) ? section.content : [])
+        .map((item: unknown) => toReadableLine(normalizedType, item))
         .filter((line: string) => Boolean(line && line.trim().length > 0));
 
       grouped.set(normalizedType, [...existing, ...lines]);
@@ -643,14 +681,14 @@ export default function Builder() {
   const screenSections: RenderSection[] = [profileSection, ...displaySections];
   const printSections: RenderSection[] = [profileSection, ...displaySections].filter((section) => !section.isPlaceholder);
 
-  const screenPages = useMemo(() => paginateSections(screenSections, true), [previewSummary, displaySections, resumeData.summary, template]);
-  const printablePages = useMemo(() => paginateSections(printSections, true), [previewSummary, displaySections, resumeData.summary, template]);
+  const screenPages = paginateSections(screenSections, true);
+  const printablePages = paginateSections(printSections, true);
 
   return (
     <ConfigProvider
       theme={{
         token: {
-          colorPrimary: '#6e7b6f',
+          colorPrimary: '#62707f',
           borderRadius: 14,
           fontFamily: '"Inter Tight", "Segoe UI", sans-serif',
         },
@@ -826,7 +864,7 @@ export default function Builder() {
               title={
                 <Space align="center" size={10}>
                   <Badge dot color={accentColor}>
-                    <Avatar size={34} style={{ backgroundColor: 'var(--app-accent-soft)', color: 'var(--app-accent)' }} icon={<MessageOutlined />} />
+                    <Avatar size={34} style={{ backgroundColor: '#E7F3FF', color: accentColor }} icon={<MessageOutlined />} />
                   </Badge>
                   <div>
                     <Text strong style={{ display: 'block' }}>
@@ -838,7 +876,7 @@ export default function Builder() {
                   </div>
                 </Space>
               }
-              extra={<Tag color="default">Live</Tag>}
+              extra={<Tag color="blue">Live</Tag>}
             >
               
 
@@ -847,11 +885,11 @@ export default function Builder() {
                   <div key={chat.id} className={`chat-bubble-row ${chat.role === 'user' ? 'chat-user' : 'chat-bot'}`}>
                     {chat.structured && Array.isArray(chat.sections) ? (
                       <div className="chat-bubble chat-structured">
-                        {chat.sections.map((sec: any, idx: number) => (
+                        {chat.sections?.map((sec: SectionData, idx: number) => (
                           <div key={idx} className="chat-section">
                             <div className="chat-section-title">{(sec.type || 'Section').toString().replace(/[_-]/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())}</div>
                             <ul className="chat-section-list">
-                              {(Array.isArray(sec.content) ? sec.content : []).map((item: any, i: number) => (
+                              {(Array.isArray(sec.content) ? sec.content : []).map((item: unknown, i: number) => (
                                 <li key={i}>{typeof item === 'string' ? item : JSON.stringify(item)}</li>
                               ))}
                             </ul>

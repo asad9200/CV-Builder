@@ -11,7 +11,7 @@ const TEMPLATES = [
     id: 'executive',
     name: 'Executive',
     description: 'Clean and corporate with a strong accent border. Perfect for management and leadership roles.',
-    color: '#6e7b6f',
+    color: '#62707f',
     tags: ['Corporate', 'Leadership', 'ATS-Friendly'],
     features: ['Bold header styling', 'Wide spacing sections', 'Professional accent line'],
   },
@@ -75,7 +75,7 @@ const TEMPLATES = [
     id: 'stockholm',
     name: 'Stockholm',
     description: 'A striking top bar header with a simple grid structure and clean separation.',
-    color: '#6e7b6f',
+    color: '#62707f',
     tags: ['Simple', 'Grid', 'Modern'],
     features: ['Top bar header', 'Clean separation', 'Uppercase bold headings'],
   },
@@ -105,7 +105,7 @@ export default function Templates() {
       <main className="flex-1 px-4 py-10 md:py-14 templates-main">
         <div className="app-shell templates-shell">
           <div className="templates-hero text-center mb-12 md:mb-16">
-            <Tag color="default" className="mb-6 px-4 py-1.5 rounded-full text-sm font-medium">11 Professional Templates</Tag>
+            <Tag color="blue" className="mb-6 px-4 py-1.5 rounded-full text-sm font-medium">11 Professional Templates</Tag>
             <Title level={1} className="templates-hero-title !font-semibold !text-slate-900 !tracking-tight !mb-6">
               Choose Your <span className="text-[var(--app-accent)]">Perfect Style</span>
             </Title>

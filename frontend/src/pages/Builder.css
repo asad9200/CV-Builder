@@ -223,7 +223,7 @@
 }
 
 .cv-header {
-  border-bottom: 1px solid var(--cv-accent, #6e7b6f);
+  border-bottom: 1px solid var(--cv-accent, #62707f);
   padding-bottom: 14px;
   margin-bottom: 14px;
 }
@@ -239,7 +239,7 @@
 .cv-title.ant-typography {
   display: block;
   margin-top: 2px;
-  color: var(--cv-accent, #6e7b6f);
+  color: var(--cv-accent, #62707f);
   font-weight: 600;
   letter-spacing: 0.02em;
 }
@@ -256,7 +256,7 @@
 
 .cv-section h4 {
   margin: 0 0 8px;
-  color: var(--cv-accent, #6e7b6f);
+  color: var(--cv-accent, #62707f);
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.12em;
@@ -288,7 +288,7 @@
 
 .cv-template-sidebar .cv-header {
   border-bottom: none;
-  border-left: 6px solid var(--cv-accent, #6e7b6f);
+  border-left: 6px solid var(--cv-accent, #62707f);
   padding-left: 12px;
 }
 
@@ -316,13 +316,13 @@
 
 .cv-template-creative {
   background:
-    radial-gradient(circle at top right, var(--cv-accent, #6e7b6f), transparent 42%),
+    radial-gradient(circle at top right, var(--cv-accent, #62707f), transparent 42%),
     linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
 }
 
 .cv-template-creative .cv-header {
   border-bottom-width: 2px;
-  border-bottom-color: var(--cv-accent, #6e7b6f);
+  border-bottom-color: var(--cv-accent, #62707f);
 }
 
 .cv-template-creative .cv-section h4 {
@@ -330,7 +330,7 @@
 }
 
 .cv-template-sidebar .cv-section h4 {
-  border-left: 3px solid var(--cv-accent, #6e7b6f);
+  border-left: 3px solid var(--cv-accent, #62707f);
   padding-left: 8px;
   letter-spacing: 0.1em;
 }
@@ -500,7 +500,7 @@
 /* ─── Stockholm Template ─── */
 .cv-template-stockholm .cv-header {
   text-align: left;
-  border-bottom: 3px solid var(--cv-accent, #6e7b6f);
+  border-bottom: 3px solid var(--cv-accent, #62707f);
   padding-bottom: 20px;
   margin-bottom: 24px;
 }
@@ -677,7 +677,7 @@
   content: '';
   width: 6px;
   height: 100%;
-  background: var(--cv-accent, #6e7b6f);
+  background: var(--cv-accent, #62707f);
   border-radius: 4px;
   margin-right: 8px;
 }
@@ -835,7 +835,7 @@
 }
 
 .chat-user .chat-bubble {
-  background: #6e7b6f;
+  background: #62707f;
   color: #ffffff;
   border-bottom-right-radius: 4px;
 }

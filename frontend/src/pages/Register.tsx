@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { useState } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { Alert, Button, Card, Form, Input, Typography } from 'antd';
 
 const { Title, Paragraph } = Typography;
@@ -19,8 +19,9 @@ export default function Register() {
     try {
       await register(values.name, values.email, values.password);
       navigate('/dashboard');
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.response?.data?.errors?.email?.[0] || 'Registration failed. Please try again.';
+    } catch (err: unknown) {
+      const axiosError = err as { response?: { data?: { message?: string; errors?: { email?: string[] } } } };
+      const msg = axiosError.response?.data?.message || axiosError.response?.data?.errors?.email?.[0] || 'Registration failed. Please try again.';
       setError(msg);
     } finally {
       setLoading(false);

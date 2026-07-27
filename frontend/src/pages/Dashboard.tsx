@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import axios from 'axios';
+import { API_URL } from '../config/api';
 import { Badge, Card, Col, Empty, Progress, Row, Space, Statistic, Tag } from 'antd';
 import {
   FileText,
@@ -15,8 +16,6 @@ import {
   LayoutTemplate,
   ArrowRight,
 } from 'lucide-react';
-
-const API_URL = 'http://127.0.0.1:8000/api';
 
 type ResumeItem = {
   id: number;
@@ -33,13 +32,13 @@ type ResumeItem = {
 };
 
 const TEMPLATE_COLORS: Record<string, string> = {
-  executive: '#6e7b6f',
-  minimal: '#5f695f',
-  sidebar: '#728175',
+  executive: '#62707f',
+  minimal: '#5a6470',
+  sidebar: '#6f7f88',
   creative: '#8a7f74',
   modern: '#6f8478',
   classic: '#8d7d69',
-  tech: '#596164',
+  tech: '#4f5a67',
   elegant: '#7a7480',
 };
 
@@ -107,7 +106,7 @@ export default function Dashboard() {
         <div className="app-shell">
           <div className="flex flex-col gap-4 mb-10 md:flex-row md:items-end md:justify-between">
             <div>
-              <Tag color="default" className="mb-3">Draft workspace</Tag>
+              <Tag color="blue" className="mb-3">Draft workspace</Tag>
               <h1 className="text-3xl md:text-4xl font-semibold tracking-tight text-slate-900">
                 Welcome back, {user?.name?.split(' ')[0] || 'there'}
               </h1>
@@ -131,7 +130,7 @@ export default function Dashboard() {
                     <p className="text-sm font-medium text-slate-500 mb-2">Total Drafts</p>
                     <Statistic value={resumes.length} valueStyle={{ color: '#0f172a', fontWeight: 700 }} />
                   </div>
-                  <div className="p-3 rounded-2xl app-soft-bg text-[var(--app-accent)]">
+                  <div className="p-3 rounded-2xl bg-blue-50 text-[var(--app-accent)]">
                     <FileText className="w-5 h-5" />
                   </div>
                 </Space>
@@ -144,7 +143,7 @@ export default function Dashboard() {
                     <p className="text-sm font-medium text-slate-500 mb-2">Average Completion</p>
                     <Statistic value={averageProgress} suffix="%" valueStyle={{ color: '#0f172a', fontWeight: 700 }} />
                   </div>
-                  <div className="p-3 rounded-2xl app-soft-bg text-[var(--app-accent)]">
+                  <div className="p-3 rounded-2xl bg-blue-50 text-[var(--app-accent)]">
                     <Sparkles className="w-5 h-5" />
                   </div>
                 </Space>
@@ -157,7 +156,7 @@ export default function Dashboard() {
                     <p className="text-sm font-medium text-slate-500 mb-2">Templates Used</p>
                     <Statistic value={new Set(resumes.map((r) => r.template_name)).size} valueStyle={{ color: '#0f172a', fontWeight: 700 }} />
                   </div>
-                  <div className="p-3 rounded-2xl app-soft-bg text-[var(--app-accent)]">
+                  <div className="p-3 rounded-2xl bg-blue-50 text-[var(--app-accent)]">
                     <LayoutTemplate className="w-5 h-5" />
                   </div>
                 </Space>
@@ -171,7 +170,7 @@ export default function Dashboard() {
             </div>
           ) : resumes.length === 0 ? (
             <Card className="app-glass app-glass-hover rounded-3xl p-8 md:p-16 text-center border-0" bordered={false}>
-              <div className="inline-flex p-4 app-soft-bg rounded-2xl mb-6">
+              <div className="inline-flex p-4 bg-blue-50 rounded-2xl mb-6">
                 <FileText className="w-10 h-10 text-[var(--app-accent)]" />
               </div>
               <h3 className="text-2xl font-semibold text-slate-900 mb-3">No drafts yet</h3>
@@ -190,7 +189,7 @@ export default function Dashboard() {
               <section>
                 <div className="flex items-end justify-between gap-4 mb-5">
                   <div>
-                    <Tag color="default">Drafts in progress</Tag>
+                    <Tag color="gold">Drafts in progress</Tag>
                     <h2 className="text-2xl font-semibold tracking-tight text-slate-900 mt-3">Draft section</h2>
                   </div>
                   <span className="text-sm text-slate-500">{draftResumes.length} active drafts</span>
@@ -205,18 +204,18 @@ export default function Dashboard() {
                     {draftResumes.map((resume) => (
                       <Col xs={24} md={12} xl={8} key={resume.id}>
                         <Card hoverable bordered={false} className="app-glass app-glass-hover rounded-3xl overflow-hidden h-full border-0" bodyStyle={{ padding: 0 }}>
-                          <div className="h-2 w-full" style={{ background: resume.accent_color || TEMPLATE_COLORS[resume.template_name] || '#6e7b6f' }} />
+                          <div className="h-2 w-full" style={{ background: resume.accent_color || TEMPLATE_COLORS[resume.template_name] || '#62707f' }} />
                           <div className="p-6 flex flex-col gap-4">
                             <div className="flex items-start justify-between gap-4">
                               <div>
-                                <Tag color="default">{resume.draft_status}</Tag>
+                                <Tag color="blue">{resume.draft_status}</Tag>
                                 <h3 className="text-lg font-bold text-slate-900 mt-3 mb-1 truncate">{resume.title}</h3>
                                 <p className="text-sm text-slate-500 truncate">{resume.email || 'Email not added yet'}</p>
                               </div>
                               <Badge status={resume.progress >= 100 ? 'success' : 'processing'} text={`${resume.progress}%`} />
                             </div>
 
-                            <Progress percent={resume.progress} strokeColor={resume.accent_color || TEMPLATE_COLORS[resume.template_name] || '#6e7b6f'} />
+                            <Progress percent={resume.progress} strokeColor={resume.accent_color || TEMPLATE_COLORS[resume.template_name] || '#62707f'} />
 
                             <div className="flex items-center gap-1.5 text-xs text-slate-400">
                               <Clock className="w-3.5 h-3.5" />
@@ -254,7 +253,7 @@ export default function Dashboard() {
                 <section>
                   <div className="flex items-end justify-between gap-4 mb-5">
                     <div>
-                      <Tag color="default">Completed</Tag>
+                      <Tag color="green">Completed</Tag>
                       <h2 className="text-2xl font-semibold tracking-tight text-slate-900 mt-3">Ready CVs</h2>
                     </div>
                     <span className="text-sm text-slate-500">{readyResumes.length} ready to export</span>
@@ -264,18 +263,18 @@ export default function Dashboard() {
                     {readyResumes.map((resume) => (
                       <Col xs={24} md={12} xl={8} key={resume.id}>
                         <Card hoverable bordered={false} className="app-glass app-glass-hover rounded-3xl overflow-hidden h-full border-0" bodyStyle={{ padding: 0 }}>
-                          <div className="h-2 w-full" style={{ background: resume.accent_color || TEMPLATE_COLORS[resume.template_name] || '#6e7b6f' }} />
+                          <div className="h-2 w-full" style={{ background: resume.accent_color || TEMPLATE_COLORS[resume.template_name] || '#62707f' }} />
                           <div className="p-6 flex flex-col gap-4">
                             <div className="flex items-start justify-between gap-4">
                               <div>
-                                <Tag color="default">{resume.draft_status}</Tag>
+                                <Tag color="green">{resume.draft_status}</Tag>
                                 <h3 className="text-lg font-bold text-slate-900 mt-3 mb-1 truncate">{resume.title}</h3>
                                 <p className="text-sm text-slate-500 truncate">{resume.email || 'Email not added yet'}</p>
                               </div>
                               <Badge status="success" text={`${resume.progress}%`} />
                             </div>
 
-                            <Progress percent={resume.progress} strokeColor="var(--app-accent)" />
+                            <Progress percent={resume.progress} strokeColor="#16a34a" />
 
                             <div className="flex items-center gap-1.5 text-xs text-slate-400">
                               <Clock className="w-3.5 h-3.5" />
@@ -311,7 +310,7 @@ export default function Dashboard() {
 
               <Link
                 to="/builder"
-                className="rounded-2xl border-2 border-dashed border-slate-200 p-6 flex flex-col items-center justify-center gap-4 hover:border-[var(--app-accent)] hover:bg-[var(--app-accent-soft)] transition-all min-h-[220px] group app-surface"
+                className="rounded-2xl border-2 border-dashed border-slate-200 p-6 flex flex-col items-center justify-center gap-4 hover:border-[var(--app-accent)] hover:bg-blue-50/30 transition-all min-h-[220px] group app-surface"
               >
                 <div className="p-3 bg-white rounded-2xl shadow-sm group-hover:shadow-md transition-all">
                   <Plus className="w-8 h-8 text-slate-400 group-hover:text-[var(--app-accent)] transition-colors" />

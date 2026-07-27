@@ -3,7 +3,12 @@ declare module 'pdfjs-dist/build/pdf.mjs' {
     workerSrc: string;
   };
 
-  export function getDocument(source: any): {
-    promise: Promise<any>;
+  export function getDocument(source: unknown): {
+    promise: Promise<{
+      numPages: number;
+      getPage(pageNumber: number): Promise<{
+        getTextContent(): Promise<{ items: unknown[] }>;
+      }>;
+    }>;
   };
 }
