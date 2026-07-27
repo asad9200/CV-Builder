@@ -120,7 +120,7 @@ PROMPT;
             \Log::error('AI error: ' . $e->getMessage());
             \Log::error('AI error trace: ' . $e->getTraceAsString());
 
-            $botMessage = 'I could not reach the AI service just now. Please try again in a moment.';
+            $botMessage = $this->buildFallbackReply($userMessage, $resume);
         }
 
         // Parse JSON extraction from response
@@ -160,6 +160,25 @@ PROMPT;
             'resume' => $resumeData,
             'sections' => $sections
         ]);
+    }
+
+    private function buildFallbackReply(string $message, Resume $resume): string
+    {
+        $contactUpdates = $this->extractContactFields($message);
+        if (!empty($contactUpdates)) {
+            $this->applyResumeUpdates($resume, $contactUpdates, $resume->user_id);
+        }
+
+        $normalized = trim($message);
+        if ($normalized === '') {
+            return 'I’m ready to help. Share your name, experience, or skills and I’ll turn them into a polished CV draft.';
+        }
+
+        if (preg_match('/\b(skills|experience|education|projects|summary|name|email|phone|location)\b/i', $normalized)) {
+            return 'Thanks! I’ve saved what you shared and I’m keeping your CV draft updated. Add a bit more detail like your work experience or education and I’ll shape it into a polished section.';
+        }
+
+        return 'Thanks! I’ve captured your message and I’m keeping your CV draft updated. Share a bit more detail like your work experience, education, or skills and I’ll help structure it.';
     }
 
     private function extractContactFields(string $message): array

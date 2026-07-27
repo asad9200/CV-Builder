@@ -15,8 +15,10 @@ Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
 
 // Chat works with or without auth (session-based)
-Route::post('/chat', [ChatController::class, 'sendMessage']);
-Route::get('/history', [ChatController::class, 'getHistory']);
+Route::middleware('api')->group(function () {
+    Route::post('/chat', [ChatController::class, 'sendMessage']);
+    Route::get('/history', [ChatController::class, 'getHistory']);
+});
 
 /*
 |--------------------------------------------------------------------------
